@@ -65,10 +65,9 @@ export const initiateOnline = async (req, res) => {
       }
     }
 
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    const isSimulation =
-      !keyId || !keySecret || keyId === "" || keySecret === "";
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim() || "";
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+    const isSimulation = !keyId || !keySecret;
 
     let order = null;
     let orderId = "";
@@ -113,6 +112,7 @@ export const initiateOnline = async (req, res) => {
     res.status(200).json({
       success: true,
       order,
+      keyId: isSimulation ? null : keyId,
       donationId: donation._id,
       transactionId: transactionId,
       simulation: isSimulation,
@@ -176,7 +176,13 @@ export const verifyOnline = async (req, res) => {
     }
 
     // Real Razorpay signature verification
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+    if (!keySecret) {
+      return res.status(500).json({
+        success: false,
+        message: "Payment gateway secret is not configured",
+      });
+    }
     const body = razorpay_order_id + "|" + razorpay_payment_id;
     const expectedSignature = crypto
       .createHmac("sha256", keySecret)

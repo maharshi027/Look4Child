@@ -121,12 +121,35 @@ export default function OnlineDonation() {
             donationId: data.donationId,
           });
           setShowSimModal(true);
+          setLoading(false);
         } else {
           // Real Razorpay flow
+          const razorpayKey = (
+            data.keyId ||
+            import.meta.env.VITE_RAZORPAY_KEY_ID ||
+            ""
+          ).trim();
+
+          if (!razorpayKey) {
+            alert(
+              "Payment gateway key is missing. Please contact support or try again later.",
+            );
+            setLoading(false);
+            return;
+          }
+
+          if (!window.Razorpay) {
+            alert(
+              "Razorpay checkout failed to load. Please disable any ad-blocker and refresh the page.",
+            );
+            setLoading(false);
+            return;
+          }
+
           const options = {
-            key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+            key: razorpayKey,
             amount: data.order.amount,
-            currency: "INR",
+            currency: data.order.currency || "INR",
             name: "Look For Child Foundation",
             description: "Child Empowerment Initiatives",
             order_id: data.order.id,
@@ -149,27 +172,46 @@ export default function OnlineDonation() {
                     amount: "",
                   });
                   setSelectedPreset(null);
+                } else {
+                  alert(
+                    verifyRes.data.message || "Payment verification failed",
+                  );
                 }
               } catch (err) {
-                alert("Payment verification failed");
+                alert(
+                  err.response?.data?.message || "Payment verification failed",
+                );
+              } finally {
+                setLoading(false);
               }
             },
             prefill: {
-              name: formData.name,
-              email: formData.email,
-              contact: formData.phone,
+              name: formData.name.trim(),
+              email: formData.email.trim(),
+              contact: formData.phone.trim(),
             },
             theme: { color: "#2563EB" }, // Unified deep blue theme
             modal: {
-              ondismiss: function() {
+              ondismiss: function () {
                 setLoading(false);
-              }
-            }
+              },
+            },
           };
 
           const rzp = new window.Razorpay(options);
+          rzp.on("payment.failed", function (response) {
+            console.error("Razorpay payment failed:", response?.error);
+            alert(
+              response?.error?.description ||
+                "Payment failed. Please try again.",
+            );
+            setLoading(false);
+          });
           rzp.open();
         }
+      } else {
+        alert(data.message || "Failed to initiate payment.");
+        setLoading(false);
       }
     } catch (error) {
       console.error(error);
