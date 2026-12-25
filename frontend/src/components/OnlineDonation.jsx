@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import logoImg from "../assets/logo.png";
 import { downloadFile } from "../utils/downloadHelper";
@@ -13,6 +13,7 @@ export default function OnlineDonation() {
     amount: "",
   });
   const [loading, setLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
   const [selectedPreset, setSelectedPreset] = useState(null);
   const [errors, setErrors] = useState({});
   const [successData, setSuccessData] = useState(null);
@@ -22,6 +23,18 @@ export default function OnlineDonation() {
   // Simulation state
   const [simulationData, setSimulationData] = useState(null);
   const [showSimModal, setShowSimModal] = useState(false);
+  const unlockTimerRef = useRef(null);
+
+  const clearUnlockTimer = () => {
+    if (unlockTimerRef.current) {
+      clearTimeout(unlockTimerRef.current);
+      unlockTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearUnlockTimer();
+  }, []);
 
   useEffect(() => {
     if (successData?.donationId) {
@@ -104,6 +117,8 @@ export default function OnlineDonation() {
     e.preventDefault();
     if (!validateForm()) return;
 
+    clearUnlockTimer();
+    setPaymentError("");
     setLoading(true);
 
     try {
@@ -131,7 +146,7 @@ export default function OnlineDonation() {
           ).trim();
 
           if (!razorpayKey) {
-            alert(
+            setPaymentError(
               "Payment gateway key is missing. Please contact support or try again later.",
             );
             setLoading(false);
@@ -139,8 +154,8 @@ export default function OnlineDonation() {
           }
 
           if (!window.Razorpay) {
-            alert(
-              "Razorpay checkout failed to load. Please disable any ad-blocker and refresh the page.",
+            setPaymentError(
+              "Razorpay checkout failed to load. Please disable any ad-blocker, refresh the page, and retry.",
             );
             setLoading(false);
             return;
@@ -154,12 +169,15 @@ export default function OnlineDonation() {
             description: "Child Empowerment Initiatives",
             order_id: data.order.id,
             handler: async function (response) {
+              clearUnlockTimer();
+              setLoading(true);
               try {
                 const verifyRes = await axios.post(
                   "/api/donations/verify-online",
                   response,
                 );
                 if (verifyRes.data.success) {
+                  setPaymentError("");
                   setSuccessData({
                     donationId: verifyRes.data.donationId,
                   });
@@ -173,14 +191,18 @@ export default function OnlineDonation() {
                   });
                   setSelectedPreset(null);
                 } else {
-                  alert(
-                    verifyRes.data.message || "Payment verification failed",
-                  );
+                  const msg =
+                    verifyRes.data.message ||
+                    "Payment verification failed. Please retry.";
+                  setPaymentError(msg);
+                  alert(msg);
                 }
               } catch (err) {
-                alert(
-                  err.response?.data?.message || "Payment verification failed",
-                );
+                const msg =
+                  err.response?.data?.message ||
+                  "Payment verification failed. Please retry.";
+                setPaymentError(msg);
+                alert(msg);
               } finally {
                 setLoading(false);
               }
@@ -193,6 +215,8 @@ export default function OnlineDonation() {
             theme: { color: "#2563EB" }, // Unified deep blue theme
             modal: {
               ondismiss: function () {
+                clearUnlockTimer();
+                setPaymentError("Payment was cancelled. You can retry anytime.");
                 setLoading(false);
               },
             },
@@ -200,28 +224,41 @@ export default function OnlineDonation() {
 
           const rzp = new window.Razorpay(options);
           rzp.on("payment.failed", function (response) {
+            clearUnlockTimer();
             console.error("Razorpay payment failed:", response?.error);
-            alert(
+            const msg =
               response?.error?.description ||
-                "Payment failed. Please try again.",
-            );
+              "Payment failed. Please try again.";
+            setPaymentError(msg);
+            alert(msg);
             setLoading(false);
           });
           rzp.open();
+
+          // Safety fallback: if Razorpay fails internally without firing
+          // payment.failed or modal.ondismiss (e.g., "Error in opening checkout"),
+          // re-enable the button so the donor can retry payment.
+          unlockTimerRef.current = setTimeout(() => {
+            setLoading(false);
+            unlockTimerRef.current = null;
+          }, 1500);
         }
       } else {
-        alert(data.message || "Failed to initiate payment.");
+        const msg = data.message || "Failed to initiate payment. Please retry.";
+        setPaymentError(msg);
+        alert(msg);
         setLoading(false);
       }
     } catch (error) {
+      clearUnlockTimer();
       console.error(error);
-      alert(
+      const msg =
         error.response?.data?.message ||
-          "Failed to initiate payment gateway connection.",
-      );
+        "Failed to initiate payment gateway connection. Please retry.";
+      setPaymentError(msg);
+      alert(msg);
       setLoading(false);
     }
-    // Removed finally block to prevent button resetting before Razorpay UI opens
   };
 
   // Simulated validation loop
@@ -229,10 +266,13 @@ export default function OnlineDonation() {
     if (status === "cancel") {
       setShowSimModal(false);
       setSimulationData(null);
+      setPaymentError("Payment simulation cancelled. You can retry anytime.");
+      setLoading(false);
       alert("Payment simulation cancelled.");
       return;
     }
 
+    setPaymentError("");
     setLoading(true);
     setShowSimModal(false);
 
@@ -250,6 +290,7 @@ export default function OnlineDonation() {
       );
 
       if (verifyRes.data.success) {
+        setPaymentError("");
         setSuccessData({
           donationId: verifyRes.data.donationId,
         });
@@ -262,10 +303,18 @@ export default function OnlineDonation() {
           amount: "",
         });
         setSelectedPreset(null);
+      } else {
+        const msg =
+          verifyRes.data.message ||
+          "Verification of simulated payment failed. Please retry.";
+        setPaymentError(msg);
+        alert(msg);
       }
     } catch (error) {
       console.error(error);
-      alert("Verification of simulated payment failed.");
+      const msg = "Verification of simulated payment failed. Please retry.";
+      setPaymentError(msg);
+      alert(msg);
     } finally {
       setLoading(false);
       setSimulationData(null);
@@ -612,6 +661,23 @@ export default function OnlineDonation() {
           </div>
         </div>
 
+        {paymentError && (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#b91c1c",
+              padding: "0.75rem 1rem",
+              borderRadius: "8px",
+              marginBottom: "1rem",
+              fontSize: "0.9rem",
+            }}
+          >
+            {paymentError}
+          </div>
+        )}
+
         <button
           type="submit"
           className="btn btn-donate-submit"
@@ -619,7 +685,9 @@ export default function OnlineDonation() {
         >
           {loading
             ? "Processing Securely..."
-            : `Proceed to Payment: ₹${formData.amount || "0"}`}
+            : paymentError
+              ? `Retry Payment: ₹${formData.amount || "0"}`
+              : `Proceed to Payment: ₹${formData.amount || "0"}`}
         </button>
       </form>
 
