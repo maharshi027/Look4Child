@@ -69,6 +69,14 @@ export const initiateOnline = async (req, res) => {
     const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
     const isSimulation = !keyId || !keySecret;
 
+    if (isSimulation && process.env.NODE_ENV === "production") {
+      console.error("Razorpay is not fully configured in production.");
+      return res.status(503).json({
+        success: false,
+        message: "Online payments are temporarily unavailable. Please try again later.",
+      });
+    }
+
     let order = null;
     let orderId = "";
 
@@ -149,6 +157,13 @@ export const verifyOnline = async (req, res) => {
     const isMock = razorpay_order_id.startsWith("order_mock_");
 
     if (isMock) {
+      if (process.env.NODE_ENV === "production") {
+        return res.status(400).json({
+          success: false,
+          message: "Simulated payments are not accepted in production",
+        });
+      }
+
       const donation = await Donation.findOne({
         razorpayOrderId: razorpay_order_id,
       });

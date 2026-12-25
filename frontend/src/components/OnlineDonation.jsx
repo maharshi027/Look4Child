@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import axios from "axios";
 import logoImg from "../assets/logo.png";
 import { downloadFile } from "../utils/downloadHelper";
@@ -23,18 +23,6 @@ export default function OnlineDonation() {
   // Simulation state
   const [simulationData, setSimulationData] = useState(null);
   const [showSimModal, setShowSimModal] = useState(false);
-  const unlockTimerRef = useRef(null);
-
-  const clearUnlockTimer = () => {
-    if (unlockTimerRef.current) {
-      clearTimeout(unlockTimerRef.current);
-      unlockTimerRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => clearUnlockTimer();
-  }, []);
 
   useEffect(() => {
     if (successData?.donationId) {
@@ -117,7 +105,6 @@ export default function OnlineDonation() {
     e.preventDefault();
     if (!validateForm()) return;
 
-    clearUnlockTimer();
     setPaymentError("");
     setLoading(true);
 
@@ -168,8 +155,16 @@ export default function OnlineDonation() {
             name: "Look For Child Foundation",
             description: "Child Empowerment Initiatives",
             order_id: data.order.id,
+            modal: {
+              ondismiss: function () {
+                setPaymentError((currentError) =>
+                  currentError ||
+                  "Payment was cancelled. You can retry anytime.",
+                );
+                setLoading(false);
+              },
+            },
             handler: async function (response) {
-              clearUnlockTimer();
               setLoading(true);
               try {
                 const verifyRes = await axios.post(
@@ -213,35 +208,19 @@ export default function OnlineDonation() {
               contact: formData.phone.trim(),
             },
             theme: { color: "#2563EB" }, // Unified deep blue theme
-            modal: {
-              ondismiss: function () {
-                clearUnlockTimer();
-                setPaymentError("Payment was cancelled. You can retry anytime.");
-                setLoading(false);
-              },
-            },
           };
 
           const rzp = new window.Razorpay(options);
           rzp.on("payment.failed", function (response) {
-            clearUnlockTimer();
             console.error("Razorpay payment failed:", response?.error);
             const msg =
               response?.error?.description ||
               "Payment failed. Please try again.";
             setPaymentError(msg);
-            alert(msg);
             setLoading(false);
+            rzp.close();
           });
           rzp.open();
-
-          // Safety fallback: if Razorpay fails internally without firing
-          // payment.failed or modal.ondismiss (e.g., "Error in opening checkout"),
-          // re-enable the button so the donor can retry payment.
-          unlockTimerRef.current = setTimeout(() => {
-            setLoading(false);
-            unlockTimerRef.current = null;
-          }, 1500);
         }
       } else {
         const msg = data.message || "Failed to initiate payment. Please retry.";
@@ -250,7 +229,6 @@ export default function OnlineDonation() {
         setLoading(false);
       }
     } catch (error) {
-      clearUnlockTimer();
       console.error(error);
       const msg =
         error.response?.data?.message ||
