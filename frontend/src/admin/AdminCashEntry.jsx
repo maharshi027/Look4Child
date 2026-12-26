@@ -215,6 +215,12 @@ export default function AdminCashEntry({ onRecordAdded }) {
         </div>
       )}
       <form onSubmit={(e) => { e.preventDefault(); saveRecord(false); }} className="compact-form">
+        <div style={{ marginBottom: "0.65rem" }}>
+          <h3 style={{ fontSize: "1.35rem", marginBottom: "0.2rem" }}>Record Offline / Cash Donation</h3>
+          <p style={{ fontSize: "0.88rem", color: "#64748b" }}>
+            Log cash, UPI, cheque, or bank transfer entries — receipts and certificates can be generated immediately.
+          </p>
+        </div>
         <div className="compact-grid">
           {/* Row 1 */}
           <div className="form-group">
@@ -248,7 +254,7 @@ export default function AdminCashEntry({ onRecordAdded }) {
             <input
               type="number"
               name="amount"
-              maxlength="10"
+              maxLength="10"
               className={`form-input compact-input ${errors.amount ? "input-error" : ""}`}
               placeholder="Amount"
               value={cashRecord.amount}

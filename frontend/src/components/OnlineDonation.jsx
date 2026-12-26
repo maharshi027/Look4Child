@@ -3,18 +3,26 @@ import axios from "axios";
 import logoImg from "../assets/logo.png";
 import { downloadFile } from "../utils/downloadHelper";
 
-export default function OnlineDonation() {
+const IMPACT_MESSAGES = {
+  250: "Provides nutritious meals for a child for 3 days.",
+  500: "Provides warm, balanced meals for a child for a full week.",
+  1000: "Supplies a school kit, notebooks, and stationery for a child.",
+  2500: "Supports one child's education & nutrition for an entire month.",
+  5000: "Funds learning supplies & health checkups for a small classroom.",
+};
+
+export default function OnlineDonation({ initialAmount = null }) {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
     address: "",
     panNo: "",
-    amount: "",
+    amount: initialAmount ? String(initialAmount) : "",
   });
   const [loading, setLoading] = useState(false);
   const [paymentError, setPaymentError] = useState("");
-  const [selectedPreset, setSelectedPreset] = useState(null);
+  const [selectedPreset, setSelectedPreset] = useState(initialAmount || null);
   const [errors, setErrors] = useState({});
   const [successData, setSuccessData] = useState(null);
   const [receiptDetails, setReceiptDetails] = useState(null);
@@ -23,6 +31,13 @@ export default function OnlineDonation() {
   // Simulation state
   const [simulationData, setSimulationData] = useState(null);
   const [showSimModal, setShowSimModal] = useState(false);
+
+  useEffect(() => {
+    if (initialAmount) {
+      setSelectedPreset(initialAmount);
+      setFormData((prev) => ({ ...prev, amount: String(initialAmount) }));
+    }
+  }, [initialAmount]);
 
   useEffect(() => {
     if (successData?.donationId) {
@@ -304,8 +319,8 @@ export default function OnlineDonation() {
     return (
       <div className="success-screen fade-in" style={{ textAlign: "center" }}>
         <div style={{ maxWidth: "680px", margin: "0 auto", padding: "1rem" }}>
-          <div className="success-icon" style={{ fontSize: "3rem", marginBottom: "0.5rem" }}>🎉</div>
-          <h2>Payment Successful!</h2>
+          <div className="success-icon-ring">✓</div>
+          <h2>Thank You for Your Generosity!</h2>
           <p style={{ color: "var(--text-light)", marginBottom: "1rem" }}>
             Thank you for your generous contribution to Look For Child Foundation.
           </p>
@@ -536,6 +551,16 @@ export default function OnlineDonation() {
               <span className="error-text">{errors.amount}</span>
             )}
           </div>
+
+          {Number(formData.amount) > 0 && (
+            <div className="impact-callout">
+              <span>💚</span>
+              <span>
+                {IMPACT_MESSAGES[selectedPreset] ||
+                  `Your contribution of ₹${formData.amount} directly supports child education, meals, and healthcare.`}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* DONOR INFORMATION SECTION */}
@@ -640,33 +665,30 @@ export default function OnlineDonation() {
         </div>
 
         {paymentError && (
-          <div
-            role="alert"
-            style={{
-              backgroundColor: "#fef2f2",
-              border: "1px solid #fecaca",
-              color: "#b91c1c",
-              padding: "0.75rem 1rem",
-              borderRadius: "8px",
-              marginBottom: "1rem",
-              fontSize: "0.9rem",
-            }}
-          >
-            {paymentError}
+          <div role="alert" className="payment-error-banner">
+            ⚠️ {paymentError}
           </div>
         )}
 
         <button
           type="submit"
-          className="btn btn-donate-submit"
+          className="btn btn-donate-submit btn-shimmer"
           disabled={loading}
         >
           {loading
             ? "Processing Securely..."
             : paymentError
-              ? `Retry Payment: ₹${formData.amount || "0"}`
-              : `Proceed to Payment: ₹${formData.amount || "0"}`}
+              ? `↻ Retry Payment: ₹${formData.amount || "0"}`
+              : `Proceed to Secure Payment: ₹${formData.amount || "0"}`}
         </button>
+
+        <div className="secure-footer-note">
+          <span>🔒 256-bit SSL Encrypted</span>
+          <span>•</span>
+          <span>Razorpay Verified</span>
+          <span>•</span>
+          <span>Instant Certificate</span>
+        </div>
       </form>
 
       {/* Simulated Razorpay Checkout Modal (Developer Sandbox) */}

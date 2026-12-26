@@ -1,7 +1,13 @@
-// src/donar/DonarList.jsx
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { downloadFile } from "../utils/downloadHelper";
+
+const formatINR = (amount) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount || 0);
 
 export default function DonarList() {
   const [donations, setDonations] = useState([]);
@@ -11,7 +17,6 @@ export default function DonarList() {
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [sortBy, setSortBy] = useState("date-desc");
 
-  // Edit modal state
   const [editingRecord, setEditingRecord] = useState(null);
   const [editForm, setEditForm] = useState({
     donorName: "",
@@ -22,15 +27,18 @@ export default function DonarList() {
     paymentStatus: "",
     address: "",
     panNo: "",
+    txnId: "",
+    orderId: "",
+    user: "Admin",
     date: "",
-    referenceNo: "",
+    additionalInfo: "",
   });
 
   const fetchDonations = async () => {
     try {
       setLoading(true);
       const response = await axios.get("/api/donations/all-records");
-      setDonations(response.data);
+      setDonations(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Error fetching donor history:", error);
     } finally {
@@ -41,27 +49,7 @@ export default function DonarList() {
   useEffect(() => {
     fetchDonations();
   }, []);
-<<<<<<< HEAD
-=======
 
-  const handleDelete = async (id) => {
-    if (
-      window.confirm(
-        "Are you sure you want to permanently delete this donor record?",
-      )
-    ) {
-      try {
-        await axios.delete(`/api/donations/delete/${id}`);
-        alert("Record deleted successfully.");
-        fetchDonations();
-      } catch (err) {
-        console.error(err);
-        alert("Failed to delete record.");
-      }
-    }
-  };
-
->>>>>>> fix-Readme
   const handleEditClick = (record) => {
     setEditingRecord(record);
     setEditForm({
@@ -76,7 +64,9 @@ export default function DonarList() {
       txnId: record.transactionId || "",
       orderId: record.razorpayOrderId || "",
       user: record.user || "Admin",
-      date: record.donationDate ? new Date(record.donationDate).toISOString().substring(0, 10) : "",
+      date: record.donationDate
+        ? new Date(record.donationDate).toISOString().substring(0, 10)
+        : "",
       additionalInfo: record.additionalInfo || "",
     });
   };
@@ -99,31 +89,26 @@ export default function DonarList() {
     }
   };
 
-  // Metrics calculations (Only on successful transactions)
   const successfulDonations = donations.filter(
     (d) => d.paymentStatus === "SUCCESS",
   );
   const totalRaised = successfulDonations.reduce(
-    (acc, curr) => acc + curr.amount,
+    (acc, curr) => acc + Number(curr.amount || 0),
     0,
   );
-  const numDonors = successfulDonations.length;
-  const averageDonation =
-    numDonors > 0 ? Math.round(totalRaised / numDonors) : 0;
+  const pendingCount = donations.filter(
+    (d) => d.paymentStatus === "PENDING",
+  ).length;
+  const failedCount = donations.filter(
+    (d) => d.paymentStatus === "FAILED",
+  ).length;
 
-  const cashTotal = successfulDonations
-    .filter((d) => d.paymentMode === "CASH")
-    .reduce((acc, curr) => acc + curr.amount, 0);
-  const onlineTotal = successfulDonations
-    .filter((d) => d.paymentMode === "ONLINE")
-    .reduce((acc, curr) => acc + curr.amount, 0);
-
-  // Filtering & Sorting logic
   const filteredDonations = donations
     .filter((d) => {
+      const q = searchTerm.toLowerCase();
       const matchSearch =
-        d.donorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        d.donorEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (d.donorName || "").toLowerCase().includes(q) ||
+        (d.donorEmail || "").toLowerCase().includes(q) ||
         (d.donorPhone && d.donorPhone.includes(searchTerm));
 
       const matchMode = filterMode === "ALL" || d.paymentMode === filterMode;
@@ -147,24 +132,15 @@ export default function DonarList() {
 
   if (loading && donations.length === 0) {
     return (
-      <div
-        className="cms-loading"
-        style={{ textAlign: "center", padding: "3rem" }}
-      >
-<<<<<<< HEAD
+      <div className="ui-loading-card fade-in">
+        <div className="ui-spinner" />
         Loading Donor Records Database...
-=======
-        Loading Employee Records Database...
->>>>>>> fix-Readme
       </div>
     );
   }
 
   return (
     <div className="cms-container fade-in">
-<<<<<<< HEAD
-=======
-      {/* Metrics Section */}
       <div className="cms-metrics">
         <div className="metric-card">
           <div
@@ -174,67 +150,54 @@ export default function DonarList() {
             🪙
           </div>
           <div className="metric-details">
-            <p>Total Raised</p>
-            <h3>
-              {new Intl.NumberFormat("en-IN", {
-                style: "currency",
-                currency: "INR",
-                maximumFractionDigits: 0,
-              }).format(totalRaised)}
-            </h3>
+            <p>Verified Total</p>
+            <h3>{formatINR(totalRaised)}</h3>
           </div>
         </div>
-
         <div className="metric-card">
           <div
             className="metric-icon-bg"
             style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}
           >
-            👥
+            ✅
           </div>
           <div className="metric-details">
-            <p>Active Employees</p>
-            <h3>{numDonors}</h3>
+            <p>Successful</p>
+            <h3>{successfulDonations.length}</h3>
           </div>
         </div>
-
         <div className="metric-card">
           <div
             className="metric-icon-bg"
             style={{ backgroundColor: "#fef3c7", color: "#d97706" }}
           >
-            📈
+            ⏳
           </div>
           <div className="metric-details">
-            <p>Average Ticket</p>
-            <h3>₹{averageDonation}</h3>
+            <p>Pending</p>
+            <h3>{pendingCount}</h3>
           </div>
         </div>
-
         <div className="metric-card">
           <div
             className="metric-icon-bg"
-            style={{ backgroundColor: "#fdf2f8", color: "#db2777" }}
+            style={{ backgroundColor: "#fef2f2", color: "#dc2626" }}
           >
-            📊
+            ⚠️
           </div>
           <div className="metric-details">
-            <p>Online vs Cash</p>
-            <h3 style={{ fontSize: "1.1rem" }}>
-              ₹{onlineTotal} / ₹{cashTotal}
-            </h3>
+            <p>Failed</p>
+            <h3>{failedCount}</h3>
           </div>
         </div>
       </div>
 
->>>>>>> fix-Readme
-      {/* Main Database Table Panel */}
       <div className="cms-records-panel">
         <div className="cms-toolbar">
           <div className="cms-search-wrapper">
             <input
               type="text"
-              placeholder="Search employee name, email or contact..."
+              placeholder="Search donor name, email or phone..."
               className="form-input"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -247,6 +210,7 @@ export default function DonarList() {
                 top: "50%",
                 transform: "translateY(-50%)",
                 color: "var(--text-light)",
+                pointerEvents: "none",
               }}
             >
               🔍
@@ -290,101 +254,66 @@ export default function DonarList() {
           {filteredDonations.length === 0 ? (
             <div className="cms-empty-state">
               <div className="cms-empty-icon">📁</div>
-<<<<<<< HEAD
-              <h3>No donor records match your parameters</h3>
-=======
-              <h3>No employee records match your parameters</h3>
->>>>>>> fix-Readme
-              <p>
-                Try refining your search or log a cash entry on the right pane.
-              </p>
+              <h3>No donor records match your filters</h3>
+              <p>Try adjusting your search query or status filter.</p>
             </div>
           ) : (
             <table className="cms-table">
               <thead>
                 <tr>
-<<<<<<< HEAD
                   <th>Donor Profile</th>
-                  <th>Contact & Address</th>
-                  <th>Amount & Date</th>
+                  <th>Contact &amp; Address</th>
+                  <th>Amount &amp; Date</th>
                   <th>Payment Details</th>
                   <th>Actions</th>
-=======
-                  <th>Employee Profile</th>
-                  <th>Contribution</th>
-                  <th>Payment Type</th>
-                  <th>Log Status</th>
-                  <th>Action Logs</th>
->>>>>>> fix-Readme
                 </tr>
               </thead>
               <tbody>
                 {filteredDonations.map((d) => (
-                  <tr key={d._id} className="fade-in">
+                  <tr key={d._id}>
                     <td>
                       <div className="donor-name-cell">{d.donorName}</div>
                       <div className="donor-subinfo">{d.donorEmail}</div>
-<<<<<<< HEAD
                     </td>
                     <td>
                       {d.donorPhone && (
                         <div className="donor-subinfo">📞 {d.donorPhone}</div>
                       )}
                       {d.donorAddress && (
-                        <div
-                          className="donor-subinfo"
-                          style={{ fontSize: "0.75rem" }}
-                        >
-                          📍 {d.donorAddress.substring(0, 30)}...
-=======
-                      {d.donorPhone && (
-                        <div
-                          className="donor-subinfo"
-                          style={{ fontSize: "0.7rem" }}
-                        >
-                          📞 {d.donorPhone}
->>>>>>> fix-Readme
+                        <div className="donor-subinfo">
+                          📍{" "}
+                          {d.donorAddress.length > 34
+                            ? `${d.donorAddress.substring(0, 34)}...`
+                            : d.donorAddress}
                         </div>
                       )}
                     </td>
                     <td>
-                      <div className="amount-cell">₹{d.amount}</div>
-                      <div
-                        className="donor-subinfo"
-                        style={{ fontSize: "0.75rem" }}
-                      >
-<<<<<<< HEAD
-                        {d.date ||
-                          new Date(d.createdAt).toLocaleDateString("en-IN")}
-=======
-                        {new Date(d.createdAt).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
->>>>>>> fix-Readme
+                      <div className="amount-cell">{formatINR(d.amount)}</div>
+                      <div className="donor-subinfo">
+                        {new Date(d.donationDate || d.createdAt).toLocaleDateString(
+                          "en-IN",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          },
+                        )}
                       </div>
                     </td>
                     <td>
                       <span
-                        className={`badge badge-${d.paymentMode.toLowerCase()}`}
+                        className={`badge badge-${(d.paymentMode || "online").toLowerCase()}`}
                       >
                         {d.paymentMode === "CASH" ? "💵 Cash" : "🌐 Online"}
                       </span>
-<<<<<<< HEAD
-                      <br />
-                      <span
-                        className={`badge badge-${d.paymentStatus.toLowerCase()}`}
-                        style={{ marginTop: "0.3rem" }}
-=======
-                    </td>
-                    <td>
-                      <span
-                        className={`badge badge-${d.paymentStatus.toLowerCase()}`}
->>>>>>> fix-Readme
-                      >
-                        {d.paymentStatus}
-                      </span>
+                      <div style={{ marginTop: "0.3rem" }}>
+                        <span
+                          className={`badge badge-${(d.paymentStatus || "pending").toLowerCase()}`}
+                        >
+                          {d.paymentStatus}
+                        </span>
+                      </div>
                     </td>
                     <td>
                       <div className="cms-actions">
@@ -392,33 +321,40 @@ export default function DonarList() {
                           <>
                             <button
                               onClick={() => {
-                                const cleanName = d.donorName ? d.donorName.replace(/[^a-zA-Z0-9]/g, "_") : d._id;
-                                downloadFile(`/api/receipt/download-receipt/${d._id}`, `Donation_Receipt_${cleanName}.pdf`);
+                                const cleanName = d.donorName
+                                  ? d.donorName.replace(/[^a-zA-Z0-9]/g, "_")
+                                  : d._id;
+                                downloadFile(
+                                  `/api/receipt/download-receipt/${d._id}`,
+                                  `Donation_Receipt_${cleanName}.pdf`,
+                                );
                               }}
                               className="action-btn action-btn-receipt"
                               title="Download Transaction Receipt"
-                              style={{ cursor: "pointer", background: "none", border: "none" }}
                             >
                               📄
                             </button>
                             <button
                               onClick={() => {
-                                const cleanName = d.donorName ? d.donorName.replace(/[^a-zA-Z0-9]/g, "_") : d._id;
-                                downloadFile(`/api/certificate/download-certificate/${d._id}`, `Donation_Certificate_${cleanName}.pdf`);
+                                const cleanName = d.donorName
+                                  ? d.donorName.replace(/[^a-zA-Z0-9]/g, "_")
+                                  : d._id;
+                                downloadFile(
+                                  `/api/certificate/download-certificate/${d._id}`,
+                                  `Donation_Certificate_${cleanName}.pdf`,
+                                );
                               }}
                               className="action-btn action-btn-print"
                               title="Download Certificate"
-                              style={{ cursor: "pointer", background: "none", border: "none" }}
                             >
                               🖨️
                             </button>
                           </>
                         ) : (
-<<<<<<< HEAD
                           <>
                             <button
                               className="action-btn"
-                              style={{ opacity: 0.3, cursor: "not-allowed" }}
+                              style={{ opacity: 0.35, cursor: "not-allowed" }}
                               disabled
                               title="Receipt available after payment success"
                             >
@@ -426,27 +362,17 @@ export default function DonarList() {
                             </button>
                             <button
                               className="action-btn"
-                              style={{ opacity: 0.3, cursor: "not-allowed" }}
+                              style={{ opacity: 0.35, cursor: "not-allowed" }}
                               disabled
                               title="Certificate available after payment success"
                             >
                               🖨️
                             </button>
                           </>
-=======
-                          <button
-                            className="action-btn"
-                            style={{ opacity: 0.3, cursor: "not-allowed" }}
-                            disabled
-                          >
-                            🖨️
-                          </button>
->>>>>>> fix-Readme
                         )}
                         <button
                           onClick={() => handleEditClick(d)}
                           className="action-btn action-btn-edit"
-                          style={{ color: "#3B82F6", marginLeft: "0.3rem" }}
                           title="Edit Donor Record"
                         >
                           ✏️
@@ -461,7 +387,6 @@ export default function DonarList() {
         </div>
       </div>
 
-      {/* Edit Modal */}
       {editingRecord && (
         <div className="modal-overlay">
           <div className="modal-content">
@@ -470,12 +395,12 @@ export default function DonarList() {
               <button
                 className="modal-close-btn"
                 onClick={() => setEditingRecord(null)}
+                aria-label="Close modal"
               >
                 ×
               </button>
             </div>
             <form onSubmit={handleEditSubmit}>
-              {/* Basic Info */}
               <div className="form-group">
                 <label>Donor Full Name</label>
                 <input
@@ -523,7 +448,6 @@ export default function DonarList() {
                 />
               </div>
 
-              {/* Payment Info */}
               <div className="form-group">
                 <label>Donation Amount (INR)</label>
                 <input
@@ -576,7 +500,6 @@ export default function DonarList() {
                 </div>
               </div>
 
-              {/* Tax & Transaction Info */}
               <div className="form-group">
                 <label>PAN Number</label>
                 <input
@@ -610,7 +533,7 @@ export default function DonarList() {
                   }
                 />
               </div>
-              
+
               <div className="form-group">
                 <label>User Reference</label>
                 <input
